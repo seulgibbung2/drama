@@ -91,6 +91,62 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
 #ask .sub{display:flex;gap:8px;margin-top:8px}
 #ask .sub button{flex:1;font:inherit;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .toast{position:fixed;top:calc(env(safe-area-inset-top) + 60px);left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;z-index:30}
+
+/* ---------- 오늘의 퀘스트 바 ---------- */
+#quest{flex:none;padding:0 12px 8px;display:flex;flex-direction:column;gap:6px}
+.q-top{display:flex;align-items:center;gap:5px}
+.q-pill{font-size:11.5px;padding:4px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.q-pill b{color:var(--fg);font-weight:700}
+.q-boss{margin-left:auto;font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);white-space:nowrap;line-height:1.2}
+.q-boss:disabled{opacity:.45}
+.q-boss.ready{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 12px rgba(200,48,42,.3)}
+.q-boss.cleared{background:#fff5da;border-color:#d7a93c;color:#8a6510}
+@media (prefers-color-scheme:dark){.q-boss.cleared{background:#3a3220;border-color:#8a6d2a;color:#f0cf78}}
+.q-meta{display:flex;justify-content:space-between;align-items:baseline;font-size:10.5px;color:var(--muted);line-height:1;font-variant-numeric:tabular-nums}
+.q-track{height:6px;border-radius:999px;background:var(--line);overflow:hidden}
+#qFill{height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+#quest.hit #qFill{background:linear-gradient(90deg,#e9a93a,#ffd977)}
+#quest.hit .q-track{box-shadow:0 0 0 2px rgba(233,169,58,.25)}
+#quest.hit .q-top{animation:qpop .55s ease}
+@keyframes qpop{0%{transform:scale(1)}35%{transform:scale(1.035)}100%{transform:scale(1)}}
+
+/* 문장 완료 체크 */
+.ck{margin-left:2px;font:inherit;font-size:13px;line-height:1;padding:5px 9px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--muted);flex:none}
+.ck.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.line.done{box-shadow:inset 3px 0 0 var(--accent)}
+.line.done .ko{color:var(--fg)}
+
+/* 콤보 연출 */
+#combo{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.9);z-index:45;pointer-events:none;opacity:0;background:var(--fg);color:var(--bg);padding:13px 20px;border-radius:18px;font-size:16px;font-weight:700;text-align:center;line-height:1.35;box-shadow:0 14px 44px rgba(0,0,0,.32)}
+#combo.show{animation:comboIn 1.9s ease forwards}
+@keyframes comboIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.86)}16%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}28%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-58%) scale(1)}}
+
+/* 보스전 */
+#boss{position:fixed;inset:0;z-index:46;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+#boss .sheet{width:100%;max-width:760px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:92%;overflow-y:auto}
+#boss .bh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:12px;font-variant-numeric:tabular-nums}
+#boss .bh b{color:var(--fg);font-size:15px}
+#boss .dots{display:flex;gap:6px;margin-bottom:14px}
+#boss .dots i{flex:1;height:4px;border-radius:999px;background:var(--line)}
+#boss .dots i.now{background:var(--accent);opacity:.5}
+#boss .dots i.ok{background:var(--accent)}
+#boss .bq{font-size:13px;color:var(--muted);margin-bottom:8px}
+#boss .bk{font-size:21px;line-height:1.5;font-weight:600;margin-bottom:6px;word-break:keep-all}
+#boss .bzh{font-family:var(--zh);font-size:29px;line-height:1.55;margin-top:14px;color:var(--accent);letter-spacing:0;word-break:break-all}
+#boss .bpy{font-size:13px;color:var(--muted);margin-bottom:2px;word-break:break-word}
+#boss .brow{display:flex;gap:8px;margin-top:18px}
+#boss .brow button{flex:1}
+#boss button{font:inherit;font-size:15px;padding:13px;border-radius:13px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+#boss .bwide{display:block;width:100%;margin-top:18px;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#boss .bpass{background:#1f9c59;border-color:#1f9c59;color:#fff;font-weight:600}
+#boss .bfail{background:var(--bg)}
+#boss .bghost{margin-top:8px;width:100%;font-size:13px;color:var(--muted);border-color:transparent;background:transparent;padding:9px}
+#boss .bmsg{font-size:14px;color:var(--muted);text-align:center;line-height:1.6;margin-bottom:4px}
+#boss .bclear{text-align:center;padding:6px 0 2px}
+#boss .stamp{width:148px;height:148px;margin:8px auto 16px;border:3px solid var(--accent);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--accent);transform:rotate(-8deg);animation:stampIn .55s cubic-bezier(.2,1.5,.4,1)}
+#boss .stamp b{font-size:25px;letter-spacing:1px;line-height:1.1}
+#boss .stamp span{font-size:10.5px;margin-top:5px;padding:0 10px;opacity:.85}
+@keyframes stampIn{0%{transform:rotate(-8deg) scale(1.7);opacity:0}70%{transform:rotate(-8deg) scale(.94);opacity:1}100%{transform:rotate(-8deg) scale(1)}}
 </style>
 </head>
 <body>
@@ -98,8 +154,18 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v7</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v13</span>
   </header>
+  <div id="quest">
+    <div class="q-top">
+      <span class="q-pill" id="qToday">오늘 <b>0</b> / 10</span>
+      <span class="q-pill" id="qStreak">🔥 <b>0</b>일</span>
+      <span class="q-pill" id="qXp">XP <b>0</b></span>
+      <button class="q-boss" id="bossBtn" disabled>⚔️ 보스전</button>
+    </div>
+    <div class="q-track"><div id="qFill"></div></div>
+    <div class="q-meta"><span id="qStage">스테이지 1/1</span><span id="qPct">0%</span></div>
+  </div>
   <div class="player"><div id="yt"></div></div>
   <div id="main" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="opts" style="padding-top:8px">
@@ -125,6 +191,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
 </div>
 <div id="pop" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<div id="combo"></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -136,6 +203,25 @@ let EPS = [], EP = null, LINES = [], cur = -1, player = null, ready = false;
 let loop = false, autoStop = store.get('autoStop', true), stopAt = null, speed = 1;
 let words = store.get('words', []);
 
+/* ---------- 퀘스트: 섀도잉 체크 · XP · 연속일 · 보스전 ---------- */
+const STAGE = 10, XP_LINE = 10, XP_MARK = 30, XP_CLEAR = 50;
+const dkey = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const todayKey = () => dkey(new Date());
+let Q = store.get('quest', {});
+Q.prog = Q.prog || {}; Q.days = Q.days || {}; Q.boss = Q.boss || {}; Q.marks = Q.marks || {};
+if(typeof Q.xp !== 'number') Q.xp = 0;
+const saveQ = () => store.set('quest', Q);
+const epProg = id => (Q.prog[id] = Q.prog[id] || {});
+function countToday(){ const t = todayKey(); let n = 0; for(const id in Q.prog){ const p = Q.prog[id]; for(const k in p) if(p[k] === t) n++ } return n }
+const countEp = id => Object.keys(Q.prog[id] || {}).length;
+function streak(){
+  let n = 0; const d = new Date();
+  if((Q.days[todayKey()] || 0) < STAGE) d.setDate(d.getDate()-1);
+  for(let k = 0; k < 400; k++){
+    if((Q.days[dkey(d)] || 0) >= STAGE){ n++; d.setDate(d.getDate()-1) } else break;
+  }
+  return n;
+}
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast.h); toast.h=setTimeout(()=>t.hidden=true,1400) }
 function fmt(s){ s=Math.floor(s); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0') }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) }
@@ -163,7 +249,7 @@ async function openEp(i){
   EP = EPS[i]; store.set('lastEp', EP.id);
   LINES = await fetch('ep/'+EP.id+'.json').then(r=>r.json());
   DICT = await fetch('ep/'+EP.id+'.dict.json?v='+VERSION).then(r=>r.ok?r.json():{}).catch(()=>({}));
-  cur=-1; render();
+  cur=-1; render(); renderQuest();
   if (ready) player.cueVideoById({videoId:EP.id, startSeconds: store.get('pos_'+EP.id, 0)});
 }
 /* 한자 한 글자마다 병음 하나 (份儿 fènr 처럼 개수가 안 맞으면 첫 글자 위에 통째로) */
@@ -175,14 +261,18 @@ function chars(w,p){
   }).join('');
 }
 function render(){
+  const p = EP ? epProg(EP.id) : {};
   $('#list').innerHTML = LINES.map((l,i)=>{
     const zh = l.w.map(([w,p],j)=> p ? `<span class="w" data-i="${i}" data-j="${j}">${chars(w,p)}</span>` : `<span>${esc(w)}</span>`).join('');
-    return `<div class="line" id="L${i}" data-i="${i}"><div class="t"><b class="no">${i+1}</b>${fmt(l.s)}${l.g?' · <span style="color:var(--accent)">추정</span>':''}<button class="askb" data-ask="${i}">🤖 Claude에게 묻기</button></div><div class="zh">${zh}</div><div class="ko">${esc(l.kt||l.ko)}</div>${l.kt&&l.ko?`<div class="os"><b>자막</b>${esc(l.ko)}</div>`:''}${l.en?`<div class="en">${esc(l.en)}</div>`:''}</div>`;
+    const done = !!p[i];
+    return `<div class="line${done?' done':''}" id="L${i}" data-i="${i}"><div class="t"><b class="no">${i+1}</b>${fmt(l.s)}${l.g?' · <span style="color:var(--accent)">추정</span>':''}<button class="askb" data-ask="${i}">🤖 Claude에게 묻기</button><button class="ck${done?' on':''}" data-ck="${i}" aria-label="섀도잉 완료 표시">✓</button></div><div class="zh">${zh}</div><div class="ko">${esc(l.kt||l.ko)}</div>${l.kt&&l.ko?`<div class="os"><b>자막</b>${esc(l.ko)}</div>`:''}${l.en?`<div class="en">${esc(l.en)}</div>`:''}</div>`;
   }).join('');
 }
 
 /* ---------- 대사 / 단어 누르기 ---------- */
 $('#list').addEventListener('click', e=>{
+  const ck = e.target.closest('.ck');
+  if (ck){ e.stopPropagation(); toggleLine(+ck.dataset.ck); return }
   const ab = e.target.closest('.askb');
   if (ab){ e.stopPropagation(); openAsk(+ab.dataset.ask, ''); return }
   const w = e.target.closest('.w');
@@ -316,6 +406,118 @@ $('#words').addEventListener('click', async e=>{
   const li=LINES.findIndex(l=>l.s===x.s); if(li>=0) playLine(li);
 });
 
+/* ---------- 퀘스트 렌더 · 체크 ---------- */
+function renderQuest(){
+  if(!EP || !LINES.length) return;
+  const t = todayKey(), todayN = countToday(), total = LINES.length, done = countEp(EP.id);
+  const p = epProg(EP.id);
+  let first = -1; for(let i = 0; i < total; i++){ if(!p[i]){ first = i; break } }
+  const stages = Math.max(1, Math.ceil(total / STAGE));
+  const stage = first < 0 ? stages : Math.floor(first / STAGE) + 1;
+  $('#qToday').innerHTML = `오늘 <b>${todayN}</b> / ${STAGE}`;
+  $('#qStreak').innerHTML = `🔥 <b>${streak()}</b>일`;
+  $('#qXp').innerHTML = `XP <b>${Q.xp}</b>`;
+  $('#qStage').textContent = `스테이지 ${stage}/${stages} · ${done}/${total}문장`;
+  $('#qPct').textContent = Math.round(total ? done / total * 100 : 0) + '%';
+  $('#qFill').style.width = (total ? done / total * 100 : 0) + '%';
+  const cleared = !!(Q.boss[t] || {})[EP.id];
+  const b = $('#bossBtn');
+  b.className = 'q-boss' + (cleared ? ' cleared' : done >= 3 ? ' ready' : '');
+  b.disabled = done < 3;
+  b.textContent = (cleared ? '🎖 ' : '⚔️ ') + '보스전';
+}
+function updateLineCheck(i){
+  const el = $('#L'+i); if(!el) return;
+  const on = !!epProg(EP.id)[i];
+  el.classList.toggle('done', on);
+  const c = el.querySelector('.ck'); if(c) c.classList.toggle('on', on);
+}
+function toggleLine(i){
+  if(!EP) return;
+  const p = epProg(EP.id), t = todayKey(), on = !p[i];
+  if(on) p[i] = t; else delete p[i];
+  Q.xp = Math.max(0, Q.xp + (on ? XP_LINE : -XP_LINE));
+  Q.days[t] = countToday();
+  saveQ(); updateLineCheck(i); renderQuest();
+  if(on) markCombo();
+}
+/* 10문장마다 콤보 연출 (한 날 한 번만 적립) */
+function markCombo(){
+  const t = todayKey(), n = countToday(), m = Math.floor(n / STAGE) * STAGE;
+  if(m < STAGE || m <= (Q.marks[t] || 0)) return;
+  Q.marks[t] = m; Q.xp += XP_MARK; saveQ(); renderQuest();
+  const c = $('#combo');
+  c.innerHTML = `✨ ${m}문장 달성<div style="font-size:11.5px;font-weight:400;opacity:.72;margin-top:3px">오늘의 퀘스트 · +${XP_MARK} XP</div>`;
+  c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+  const q = $('#quest'); q.classList.add('hit'); setTimeout(()=>q.classList.remove('hit'), 1000);
+  try{ navigator.vibrate && navigator.vibrate(12) }catch(e){}
+}
+
+/* ---------- 보스전 ---------- */
+let BOSS = null;
+const shuffle = a => { for(let k = a.length-1; k > 0; k--){ const j = Math.floor(Math.random()*(k+1)); const s = a[k]; a[k] = a[j]; a[j] = s } return a };
+function startBoss(){
+  if(!EP) return;
+  const idx = Object.keys(epProg(EP.id)).map(Number);
+  if(idx.length < 3){ toast('체크한 문장이 3개는 있어야 보스전이 열려요'); return }
+  BOSS = { phase:'q', queue: shuffle(idx.slice()).slice(0,3), at:0, failed:[], revealed:false, round:1, awarded:false };
+  let box = $('#boss');
+  if(!box){ box = document.createElement('div'); box.id = 'boss'; document.body.appendChild(box);
+    box.addEventListener('click', e => { if(e.target === box) closeBoss() }) }
+  box.hidden = false; renderBoss();
+}
+function closeBoss(){ const box = $('#boss'); if(box) box.hidden = true; BOSS = null }
+function bossAct(a){
+  const b = BOSS; if(!b) return;
+  if(a === 'close'){ closeBoss(); return }
+  if(a === 'show'){ b.revealed = true; renderBoss(); return }
+  if(a === 'pass' || a === 'fail'){
+    const i = b.queue[b.at];
+    if(a === 'fail') b.failed.push(i);
+    b.at++; b.revealed = false;
+    if(b.at >= b.queue.length){
+      if(b.failed.length) b.phase = 'retry';
+      else { b.phase = 'clear'; awardClear(b) }
+    }
+    renderBoss(); return;
+  }
+  if(a === 'retry'){ b.queue = shuffle(b.failed).slice(0,3); b.failed = []; b.at = 0; b.revealed = false; b.phase = 'q'; b.round++; renderBoss(); return }
+}
+function awardClear(b){
+  const t = todayKey(); Q.boss[t] = Q.boss[t] || {};
+  if(!Q.boss[t][EP.id]){ Q.boss[t][EP.id] = 1; Q.xp += XP_CLEAR; b.awarded = true; saveQ() }
+  renderQuest();
+}
+function renderBoss(){
+  const box = $('#boss'), b = BOSS; if(!box || !b) return;
+  let inner = '';
+  if(b.phase === 'clear'){
+    inner = `<div class="bclear"><div class="stamp"><b>CLEAR!</b><span>${esc(EP.title)}</span></div>
+      <div class="bmsg">3문장 통과! ${b.awarded ? `보너스 +${XP_CLEAR} XP` : '오늘 이미 클리어했어요'}</div></div>
+      <button class="bwide" data-b="close">닫기</button>`;
+  } else if(b.phase === 'retry'){
+    inner = `<div class="bh"><b>⚔️ 보스전</b><span>라운드 ${b.round}</span></div>
+      <div class="bq">아깝다, 조금만 더!</div>
+      <div class="bk">${b.failed.length}문장만 다시</div>
+      <div class="bmsg">통과 못 한 문장을 다시 말해 보세요.</div>
+      <button class="bwide" data-b="retry">다시 도전</button>
+      <button class="bghost" data-b="close">그만두기</button>`;
+  } else {
+    const i = b.queue[b.at], l = LINES[i];
+    inner = `<div class="bh"><b>⚔️ 보스전</b><span>${b.at+1} / ${b.queue.length}</span><span style="margin-left:auto">라운드 ${b.round}</span></div>
+      <div class="dots">${b.queue.map((_,k)=>`<i class="${k < b.at ? 'ok' : k === b.at ? 'now' : ''}"></i>`).join('')}</div>
+      <div class="bq">${b.revealed ? '정답' : '이 뜻을 중국어로 말해 보세요'}</div>
+      <div class="bk">${esc(l.kt||l.ko)}</div>
+      ${b.revealed ? `<div class="bzh">${esc(zhOf(l))}</div><div class="bpy">${esc(pyOf(l))}</div>
+        <div class="brow"><button class="bpass" data-b="pass">⭕ 통과</button><button class="bfail" data-b="fail">❌ 다시</button></div>`
+        : `<button class="bwide" data-b="show">정답 확인</button>`}
+      <button class="bghost" data-b="close">닫기</button>`;
+  }
+  box.innerHTML = `<div class="sheet">${inner}</div>`;
+  box.querySelectorAll('[data-b]').forEach(el => el.onclick = () => bossAct(el.dataset.b));
+}
+$('#bossBtn').onclick = startBoss;
+
 /* ---------- 조작 버튼 ---------- */
 $('#bPrev').onclick=()=>playLine(cur<=0?0:cur-1);
 $('#bNext').onclick=()=>playLine(cur+1);
@@ -357,7 +559,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='12';
+const VERSION='13';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

@@ -94,10 +94,13 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
 
 /* ---------- 오늘의 퀘스트 바 ---------- */
 #quest{flex:none;padding:0 12px 8px;display:flex;flex-direction:column;gap:6px}
-.q-top{display:flex;align-items:center;gap:5px}
+.q-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;row-gap:5px}
 .q-pill{font-size:11.5px;padding:4px 8px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
 .q-pill b{color:var(--fg);font-weight:700}
-.q-boss{margin-left:auto;font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);white-space:nowrap;line-height:1.2}
+.q-right{margin-left:auto;display:flex;align-items:center;gap:5px;flex:none}
+.q-rec{font:inherit;font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);white-space:nowrap;line-height:1.25}
+.q-rec:active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.q-boss{font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);white-space:nowrap;line-height:1.2}
 .q-boss:disabled{opacity:.45}
 .q-boss.ready{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 12px rgba(200,48,42,.3)}
 .q-boss.cleared{background:#fff5da;border-color:#d7a93c;color:#8a6510}
@@ -147,6 +150,13 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
 #boss .stamp b{font-size:25px;letter-spacing:1px;line-height:1.1}
 #boss .stamp span{font-size:10.5px;margin-top:5px;padding:0 10px;opacity:.85}
 @keyframes stampIn{0%{transform:rotate(-8deg) scale(1.7);opacity:0}70%{transform:rotate(-8deg) scale(.94);opacity:1}100%{transform:rotate(-8deg) scale(1)}}
+
+/* 기록 직접 복사 시트 (클립보드가 막혔을 때) */
+#rec{position:fixed;inset:0;z-index:47;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+#rec .sheet{width:100%;max-width:760px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);max-height:92%;overflow-y:auto}
+#rec .bq{font-size:13px;color:var(--muted);margin-bottom:8px}
+#rec textarea{width:100%;min-height:38vh;font:inherit;font-family:var(--ko);font-size:13px;line-height:1.5;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);white-space:pre;overflow:auto;-webkit-user-select:text;user-select:text}
+#rec button{display:block;width:100%;margin-top:14px;font:inherit;font-size:15px;padding:13px;border-radius:13px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 </style>
 </head>
 <body>
@@ -154,14 +164,17 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os{filter:none}
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v13</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v14</span>
   </header>
   <div id="quest">
     <div class="q-top">
       <span class="q-pill" id="qToday">오늘 <b>0</b> / 10</span>
       <span class="q-pill" id="qStreak">🔥 <b>0</b>일</span>
       <span class="q-pill" id="qXp">XP <b>0</b></span>
-      <button class="q-boss" id="bossBtn" disabled>⚔️ 보스전</button>
+      <span class="q-right">
+        <button class="q-rec" id="recBtn" aria-label="섀도잉 기록 복사">📋 기록 복사</button>
+        <button class="q-boss" id="bossBtn" disabled>⚔️ 보스전</button>
+      </span>
     </div>
     <div class="q-track"><div id="qFill"></div></div>
     <div class="q-meta"><span id="qStage">스테이지 1/1</span><span id="qPct">0%</span></div>
@@ -212,6 +225,83 @@ Q.prog = Q.prog || {}; Q.days = Q.days || {}; Q.boss = Q.boss || {}; Q.marks = Q
 if(typeof Q.xp !== 'number') Q.xp = 0;
 const saveQ = () => store.set('quest', Q);
 const epProg = id => (Q.prog[id] = Q.prog[id] || {});
+
+/* ---------- 섀도잉 기록 (체크 시각 · 보스전 클리어) ---------- */
+const pad2 = n => String(n).padStart(2, '0');
+function nowStamp(){ const d = new Date(); return dkey(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) }
+let REC = store.get('rec', []);
+if(!Array.isArray(REC)) REC = [];
+const saveRec = () => store.set('rec', REC);
+function recAdd(rec){
+  /* 같은 문장은 마지막 체크 시각 하나만 남김 */
+  if(rec.type === 'check') REC = REC.filter(r => !(r.type === 'check' && r.ep === rec.ep && r.num === rec.num));
+  REC.push(rec); saveRec();
+}
+function recDropCheck(ep, num){
+  const n = REC.length;
+  REC = REC.filter(r => !(r.type === 'check' && r.ep === ep && r.num === num));
+  if(REC.length !== n) saveRec();
+}
+function recText(){
+  if(!REC.length) return '';
+  const rows = REC.slice().sort((a, b) => a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0);
+  const days = {};
+  for(const r of rows){ const d = r.ts.slice(0, 10); (days[d] = days[d] || []).push(r) }
+  const keys = Object.keys(days).sort().reverse(), out = ['📋 섀도잉 기록'];
+  for(const d of keys){
+    const rs = days[d];
+    const ck = rs.filter(r => r.type === 'check');
+    const bs = rs.filter(r => r.type === 'boss_clear');
+    out.push('');
+    out.push(ck.length
+      ? `${d}: 총 ${ck.length}문장 (첫 체크 ${ck[0].ts.slice(11)} ~ 마지막 ${ck[ck.length - 1].ts.slice(11)})`
+      : `${d}: 체크는 없고 보스전만 클리어`);
+    const eps = [];
+    for(const r of ck){
+      let g = eps.find(x => x.ep === r.ep);
+      if(!g){ g = { ep: r.ep, list: [] }; eps.push(g) }
+      g.list.push(`${r.ts.slice(11)} ${r.num}번`);
+    }
+    for(const g of eps) out.push(`• ${g.ep} — ${g.list.join(', ')}`);
+    for(const r of bs) out.push(`🎖 ${r.ts.slice(11)} 보스전 클리어 · ${r.ep}`);
+  }
+  return out.join('\n');
+}
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select(); ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try{ ok = document.execCommand('copy') }catch(e){ ok = false }
+  ta.remove();
+  if(!ok) throw new Error('copy failed');
+  return true;
+}
+async function copyText(text){
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); return true }
+  }catch(e){}
+  return fallbackCopy(text);
+}
+function showRecSheet(text){
+  let box = $('#rec');
+  if(!box){ box = document.createElement('div'); box.id = 'rec'; document.body.appendChild(box);
+    box.addEventListener('click', e => { if(e.target === box){ box.hidden = true; box.querySelector('textarea')?.blur() } }) }
+  box.hidden = false;
+  box.innerHTML = `<div class="sheet"><div class="bq">자동 복사가 안 됐어요. 아래 글을 길게 눌러 전체 선택한 뒤 복사해 주세요.</div>
+    <textarea id="recta" readonly></textarea><button class="bwide">닫기</button></div>`;
+  const ta = box.querySelector('#recta');
+  ta.value = text; ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+  box.querySelector('.bwide').onclick = () => box.hidden = true;
+}
+$('#recBtn').onclick = async () => {
+  const t = recText();
+  if(!t){ toast('아직 체크한 문장이 없어요'); return }
+  try{ await copyText(t); toast('기록이 복사됐어요!') }
+  catch(e){ showRecSheet(t) }
+};
 function countToday(){ const t = todayKey(); let n = 0; for(const id in Q.prog){ const p = Q.prog[id]; for(const k in p) if(p[k] === t) n++ } return n }
 const countEp = id => Object.keys(Q.prog[id] || {}).length;
 function streak(){
@@ -438,7 +528,10 @@ function toggleLine(i){
   if(on) p[i] = t; else delete p[i];
   Q.xp = Math.max(0, Q.xp + (on ? XP_LINE : -XP_LINE));
   Q.days[t] = countToday();
-  saveQ(); updateLineCheck(i); renderQuest();
+  saveQ();
+  if(on) recAdd({ ts: nowStamp(), ep: EP.title, num: i + 1, type: 'check' });
+  else recDropCheck(EP.title, i + 1);
+  updateLineCheck(i); renderQuest();
   if(on) markCombo();
 }
 /* 10문장마다 콤보 연출 (한 날 한 번만 적립) */
@@ -486,6 +579,7 @@ function bossAct(a){
 function awardClear(b){
   const t = todayKey(); Q.boss[t] = Q.boss[t] || {};
   if(!Q.boss[t][EP.id]){ Q.boss[t][EP.id] = 1; Q.xp += XP_CLEAR; b.awarded = true; saveQ() }
+  recAdd({ ts: nowStamp(), ep: EP.title, type: 'boss_clear' });
   renderQuest();
 }
 function renderBoss(){
@@ -559,7 +653,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='13';
+const VERSION='14';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

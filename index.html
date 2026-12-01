@@ -232,6 +232,21 @@ const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v) }catch(e){ return d } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){} }
 };
+/* 기기 간 동기화 설정 (구글 Apps Script 웹 앱 주소, 비우면 이 기기에만 저장) */
+const SYNC_URL = '';
+let DEV = store.get('devId', null);
+if(!DEV){ DEV = Math.random().toString(36).slice(2, 10); store.set('devId', DEV) }
+let K = store.get('syncK', {}), DIRTY = store.get('syncDirty', {}), OTHER = {};
+if(!K || typeof K !== 'object') K = {};
+if(!DIRTY || typeof DIRTY !== 'object') DIRTY = {};
+function calcOther(){   /* 다른 기기에서 공부한 시간 (날짜별 합) */
+  OTHER = {};
+  for(const k in K){
+    if(k.startsWith('s|') && !k.startsWith('s|' + DEV + '|') && K[k][0]){ const d = k.split('|')[2]; OTHER[d] = (OTHER[d] || 0) + K[k][0] }
+  }
+}
+calcOther();
+function syncSoon(){ clearTimeout(syncSoon.h); syncSoon.h = setTimeout(() => sync(), 3000) }
 let EPS = [], EP = null, LINES = [], cur = -1, player = null, ready = false;
 let loop = false, autoStop = store.get('autoStop', true), stopAt = null, speed = 1;
 let words = store.get('words', []);
@@ -243,7 +258,7 @@ const todayKey = () => dkey(new Date());
 let Q = store.get('quest', {});
 Q.prog = Q.prog || {}; Q.days = Q.days || {}; Q.boss = Q.boss || {}; Q.marks = Q.marks || {};
 if(typeof Q.xp !== 'number') Q.xp = 0;
-const saveQ = () => store.set('quest', Q);
+const saveQ = () => { store.set('quest', Q); syncSoon() };
 const epProg = id => (Q.prog[id] = Q.prog[id] || {});
 
 /* ---------- 섀도잉 기록 (체크 시각 · 보스전 클리어) ---------- */
@@ -251,7 +266,7 @@ const pad2 = n => String(n).padStart(2, '0');
 function nowStamp(){ const d = new Date(); return dkey(d) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) }
 let REC = store.get('rec', []);
 if(!Array.isArray(REC)) REC = [];
-const saveRec = () => store.set('rec', REC);
+const saveRec = () => { store.set('rec', REC); syncSoon() };
 function recAdd(rec){
   /* 같은 문장은 마지막 체크 시각 하나만 남김 */
   if(rec.type === 'check') REC = REC.filter(r => !(r.type === 'check' && r.ep === rec.ep && r.num === rec.num));
@@ -268,7 +283,8 @@ function recText(){
   const rows = REC.slice().sort((a, b) => a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0);
   const days = {};
   for(const r of rows){ const d = r.ts.slice(0, 10); (days[d] = days[d] || []).push(r) }
-  for(const d in S.days) if(S.days[d] >= 60) days[d] = days[d] || [];
+  const AD = allDays();
+  for(const d in AD) if(AD[d] >= 60) days[d] = days[d] || [];
   const keys = Object.keys(days).sort().reverse(), out = ['📋 섀도잉 기록'];
   out.push(`⏱ 누적 공부 시간: ${hm(st.total)} / ${GOAL_H}시간 (${st.pct.toFixed(1)}%)`);
   out.push(`오늘 ${hm(st.today)} · 최근 7일 평균 ${hm(st.avg)}/일`);
@@ -277,7 +293,7 @@ function recText(){
     const rs = days[d];
     const ck = rs.filter(r => r.type === 'check');
     const bs = rs.filter(r => r.type === 'boss_clear');
-    const sec = S.days[d] || 0, studied = sec >= 60 ? ` · 공부 ${hm(sec)}` : '';
+    const sec = AD[d] || 0, studied = sec >= 60 ? ` · 공부 ${hm(sec)}` : '';
     out.push('');
     out.push(ck.length
       ? `${d}: 총 ${ck.length}문장 (첫 체크 ${ck[0].ts.slice(11)} ~ 마지막 ${ck[ck.length - 1].ts.slice(11)})${studied}`
@@ -357,14 +373,16 @@ function hm(sec){
   return h ? `${h}시간 ${m % 60}분` : `${m}분`;
 }
 const etaText = d => `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+function allDays(){ const d = Object.assign({}, S.days); for(const k in OTHER) d[k] = (d[k] || 0) + OTHER[k]; return d }
 function studyStats(){
-  const today = S.days[todayKey()] || 0;
-  let tracked = 0; for(const k in S.days) tracked += S.days[k];
+  const D = allDays();
+  const today = D[todayKey()] || 0;
+  let tracked = 0; for(const k in D) tracked += D[k];
   const total = (S.base || 0) + tracked;
   /* 최근 7일 평균 (기록 시작한 지 7일이 안 됐으면 시작일부터 나눔) */
-  const first = Object.keys(S.days).filter(k => S.days[k] > 0).sort()[0];
+  const first = Object.keys(D).filter(k => D[k] > 0).sort()[0];
   let sum = 0, n = 0; const d = new Date();
-  for(let k = 0; k < 7; k++){ const key = dkey(d); sum += S.days[key] || 0; n++; if(!first || key <= first) break; d.setDate(d.getDate() - 1) }
+  for(let k = 0; k < 7; k++){ const key = dkey(d); sum += D[key] || 0; n++; if(!first || key <= first) break; d.setDate(d.getDate() - 1) }
   const avg = first ? sum / n : 0;
   const done = total >= GOAL;
   let eta = null;
@@ -415,6 +433,7 @@ function openStudyBase(first){
   const b = S.base || 0;
   box.hidden = false;
   box.innerHTML = `<div class="sheet"><div class="bk">⏱ 지금까지 공부한 시간</div>
+    <div class="bq" style="opacity:.7">${syncState()}</div>
     <div class="bq">${first ? '600시간 목표까지 이어서 셀게요. 지금까지 공부한 시간을 한 번만 입력해 주세요.' : '시작값을 고쳐요. 이 페이지에서 기록된 시간은 그대로 더해져요.'}</div>
     <div class="in"><input id="sbH" type="number" inputmode="numeric" min="0" value="${Math.floor(b / 3600) || ''}" placeholder="0"> 시간
       <input id="sbM" type="number" inputmode="numeric" min="0" max="59" value="${Math.floor(b % 3600 / 60) || ''}" placeholder="0"> 분</div>
@@ -429,7 +448,123 @@ function openStudyBase(first){
 }
 $('#sTotal').onclick = () => openStudyBase(false);
 renderStudy();
-if(typeof S.base !== 'number') openStudyBase(true);
+
+/* ---------- 기기 간 동기화 ----------
+   기록을 '키 → [값, 바꾼 시각]'으로 펼쳐서 바뀐 것만 올리고, 같은 키는 더 최근에 바꾼 쪽을 따라요.
+   c|영상|줄=체크 날짜, b|날짜|영상=보스전, m|날짜=콤보, r|..=기록, w|단어=단어장, s|기기|날짜=공부 초, base=시작값 */
+function flatLocal(){
+  const f = {};
+  for(const id in Q.prog) for(const i in Q.prog[id]) f['c|' + id + '|' + i] = Q.prog[id][i];
+  for(const d in Q.boss) for(const id in Q.boss[d]) f['b|' + d + '|' + id] = 1;
+  for(const d in Q.marks) f['m|' + d] = Q.marks[d];
+  for(const r of REC) f[r.type === 'check' ? 'r|c|' + r.ep + '|' + r.num : 'r|b|' + r.ts + '|' + r.ep] = r;
+  for(const x of words) f['w|' + x.w] = x;
+  for(const d in S.days) if(S.days[d] >= 1) f['s|' + DEV + '|' + d] = Math.round(S.days[d]);
+  if(typeof S.base === 'number') f.base = S.base;
+  return f;
+}
+const sameV = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function syncDiff(){
+  /* 처음 연동할 때 이미 있던 기록은 아주 옛날 시각으로 올려서 다른 기기 기록을 덮지 않게 (시작값은 큰 쪽이 이김) */
+  const first = !store.get('syncInit', false), now = Date.now(), f = flatLocal();
+  let n = 0;
+  for(const k in f){
+    if(!K[k] || !sameV(K[k][0], f[k])){
+      const t = k === 'base' && (first || !f[k]) ? 1 + f[k] : first ? 1 : now;
+      K[k] = [f[k], t]; DIRTY[k] = 1; n++;
+    }
+  }
+  for(const k in K){
+    if(K[k][0] !== null && !(k in f) && /^[cbmrw]\|/.test(k)){ K[k] = [null, now]; DIRTY[k] = 1; n++ }
+  }
+  if(first) store.set('syncInit', true);
+  if(n || first){ store.set('syncK', K); store.set('syncDirty', DIRTY) }
+}
+function syncRebuild(){
+  const prog = {}, boss = {}, marks = {}, rec = [], wmap = {};
+  for(const k in K){
+    const v = K[k][0]; if(v === null) continue;
+    const p = k.split('|');
+    if(p[0] === 'c') (prog[p[1]] = prog[p[1]] || {})[p[2]] = v;
+    else if(p[0] === 'b') (boss[p[1]] = boss[p[1]] || {})[p.slice(2).join('|')] = 1;
+    else if(p[0] === 'm') marks[p[1]] = v;
+    else if(p[0] === 'r') rec.push(v);
+    else if(p[0] === 'w') wmap[k.slice(2)] = v;
+  }
+  Q.prog = prog; Q.boss = boss; Q.marks = marks;
+  const cnt = {}; let nc = 0, nb = 0, nm = 0;
+  for(const id in prog) for(const i in prog[id]){ cnt[prog[id][i]] = (cnt[prog[id][i]] || 0) + 1; nc++ }
+  for(const d in cnt) Q.days[d] = Math.max(Q.days[d] || 0, cnt[d]);
+  for(const d in boss) nb += Object.keys(boss[d]).length;
+  for(const d in marks) nm += Math.floor((marks[d] || 0) / STAGE);
+  Q.xp = nc * XP_LINE + nm * XP_MARK + nb * XP_CLEAR;
+  REC = rec;
+  const kept = words.filter(x => wmap[x.w]).map(x => wmap[x.w]);
+  const fresh = Object.keys(wmap).filter(w => !words.some(x => x.w === w)).map(w => wmap[w]);
+  words = fresh.concat(kept);
+  if(K.base && typeof K.base[0] === 'number') S.base = K.base[0];
+  store.set('quest', Q); store.set('rec', REC); store.set('words', words); saveS();
+  calcOther();
+  renderStudy();
+  if(EP && LINES.length){ LINES.forEach((_, i) => updateLineCheck(i)); renderQuest() }
+  renderWords();
+}
+function syncApply(all){
+  let ch = false;
+  for(const k in all){
+    if(k.startsWith('s|' + DEV + '|')) continue;
+    const e = all[k];
+    if(!Array.isArray(e)) continue;
+    if(!K[k] || e[1] > K[k][1]){ K[k] = [e[0], e[1]]; delete DIRTY[k]; ch = true }
+  }
+  if(ch) syncRebuild();
+  store.set('syncK', K); store.set('syncDirty', DIRTY);
+}
+let syncing = null;
+function sync(){
+  if(!SYNC_URL) return Promise.resolve(false);
+  if(syncing) return syncing;
+  syncing = (async () => {
+    try{
+      syncDiff();
+      const set = {}; for(const k in DIRTY) if(K[k]) set[k] = K[k];
+      const r = await fetch(SYNC_URL, { method: 'POST', body: JSON.stringify({ set }) }).then(x => x.json());
+      if(!r || !r.ok || !r.all) throw new Error('bad');
+      for(const k in set) if(K[k] === set[k]) delete DIRTY[k];
+      syncDiff();          /* 기다리는 동안 바뀐 것 먼저 담고 */
+      syncApply(r.all);    /* 다른 기기 기록 합치기 */
+      store.set('syncAt', Date.now());
+      return true;
+    }catch(e){ return false }
+    finally{ syncing = null }
+  })();
+  return syncing;
+}
+function syncPushNow(){   /* 화면 나갈 때: 바뀐 것만 바로 올리기 */
+  if(!SYNC_URL) return;
+  try{
+    syncDiff();
+    const set = {}; for(const k in DIRTY) if(K[k]) set[k] = K[k];
+    if(!Object.keys(set).length) return;
+    const body = JSON.stringify({ set });
+    fetch(SYNC_URL, { method: 'POST', body, keepalive: body.length < 60000 }).catch(() => {});
+  }catch(e){}
+}
+function syncState(){
+  if(!SYNC_URL) return '이 기기에만 저장돼요';
+  const at = store.get('syncAt', 0);
+  if(!at) return '🔄 폰·태블릿 연동: 아직 연결 전';
+  const d = new Date(at);
+  return `🔄 폰·태블릿 연동됨 · 마지막 ${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+setInterval(() => { if(!document.hidden) sync() }, 60000);
+document.addEventListener('visibilitychange', () => { if(document.hidden) syncPushNow(); else sync() });
+window.addEventListener('pagehide', syncPushNow);
+(async () => {
+  if(SYNC_URL && typeof S.base !== 'number') await Promise.race([sync(), new Promise(r => setTimeout(r, 6000))]);
+  else sync();
+  if(typeof S.base !== 'number') openStudyBase(true);
+})();
 
 /* ---------- 옵션 토글 ---------- */
 function opt(id, cls, key, invert){
@@ -529,7 +664,7 @@ function showWord(i,j,el){
     const k=words.findIndex(x=>x.w===w);
     if(k>=0){ words.splice(k,1); e.target.textContent='☆ 단어장'; e.target.classList.remove('on') }
     else { words.unshift({w,p,m,ko:LINES[i].kt||LINES[i].ko,zh:LINES[i].w.map(x=>x[0]).join(''),ep:EP.id,s:LINES[i].s}); e.target.textContent='★ 저장됨'; e.target.classList.add('on'); toast('단어장에 저장했어요') }
-    store.set('words',words);
+    store.set('words',words); syncSoon();
   };
 }
 function closePop(){ $('#pop').hidden=true; document.querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel')) }
@@ -602,7 +737,7 @@ function renderWords(){
   box.innerHTML = `<div class="t" style="margin:2px 0 8px">${words.length}개 · 누르면 그 장면으로 가요</div>` + words.map((x,k)=>`<div class="wd" data-k="${k}"><div style="min-width:0"><span class="a">${esc(x.w)}</span> <span class="b">${esc(x.p)}</span><div class="c">${esc(x.m||'')}</div><div class="t">${esc(x.zh)}</div></div><button data-del="${k}">삭제</button></div>`).join('');
 }
 $('#words').addEventListener('click', async e=>{
-  if(e.target.dataset.del!=null){ words.splice(+e.target.dataset.del,1); store.set('words',words); renderWords(); return }
+  if(e.target.dataset.del!=null){ words.splice(+e.target.dataset.del,1); store.set('words',words); syncSoon(); renderWords(); return }
   const d=e.target.closest('.wd'); if(!d) return;
   const x=words[+d.dataset.k];
   const ei=EPS.findIndex(q=>q.id===x.ep); if(ei<0) return;
@@ -765,7 +900,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='16';
+const VERSION='17';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

@@ -188,7 +188,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v19</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v20</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -396,7 +396,8 @@ function renderStudy(){
   const st = studyStats();
   $('#sTotal').innerHTML = `<i class="s-dot${studyRunning() ? ' on' : ''}"></i>⏱ <b>${hm(st.total)}</b>`;
   $('#sToday').innerHTML = `오늘 <b>${hm(st.today)}</b>`;
-  const left = Math.max(0, GOAL - st.total), leftTxt = left >= 3600 ? Math.floor(left / 3600) + '시간' : hm(left);
+  /* 남은 시간: 공부하는 동안 1초씩 줄어드는 시계 (시:분:초) */
+  const left = Math.max(0, Math.ceil(GOAL - st.total)), leftTxt = Math.floor(left / 3600) + ':' + pad2(Math.floor(left % 3600 / 60)) + ':' + pad2(left % 60);
   $('#sEta').innerHTML = st.done ? '🎉 <b>600시간 달성!</b>' : (st.eta ? `🏁 <b>${etaText(st.eta)}</b> 도착` : '🏁 예상 도착일 —') + ` · 남은 <b>${leftTxt}</b>`;
   $('#sEta').title = st.eta ? `최근 7일 평균 ${hm(st.avg)}/일 기준` : '';
   $('#sPct').textContent = st.pct.toFixed(1) + '% / ' + GOAL_H + '시간';
@@ -903,7 +904,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='19';
+const VERSION='20';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

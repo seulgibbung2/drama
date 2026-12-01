@@ -190,7 +190,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v21</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v22</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -394,14 +394,28 @@ function studyStats(){
   return { today, total, avg, eta, done, pct: Math.min(100, total / GOAL * 100) };
 }
 const studyRunning = () => sOn && !document.hidden && Date.now() - lastAct <= IDLE;
-/* 예상 도착일까지 실제로 흘러가는 카운트다운 (공부 안 해도 1초마다 줄어듦) */
-let ETA_T = null;
+/* 예상 도착일 카운트다운: 이 화면을 보고 있을 때만 1초씩 줄어듦.
+   처음엔 도착일까지 남은 시간으로 시작, 도착일이 당겨지거나 밀리면 그만큼 같이 바뀜. (이 기기에만 저장) */
+let ETA_T = null, CD = store.get('cd', null), cdLast = Date.now(), cdN = 0;
+function cdSync(){
+  if(!ETA_T) return;
+  if(!CD || typeof CD.left !== 'number'){ CD = { left: Math.max(0, (ETA_T - Date.now()) / 1000), eta: ETA_T }; store.set('cd', CD) }
+  else if(CD.eta !== ETA_T){ CD.left = Math.max(0, CD.left + (ETA_T - CD.eta) / 1000); CD.eta = ETA_T; store.set('cd', CD) }
+}
 function cdText(){
-  if(!ETA_T) return '';
-  const r = Math.max(0, Math.floor((ETA_T - Date.now()) / 1000));
+  if(!ETA_T || !CD) return '';
+  const r = Math.max(0, Math.floor(CD.left));
   return `(${Math.floor(r / 86400).toLocaleString()}일 ${pad2(Math.floor(r % 86400 / 3600))}:${pad2(Math.floor(r % 3600 / 60))}:${pad2(r % 60)})`;
 }
-setInterval(() => { const el = document.getElementById('sCd'); if(el) el.textContent = cdText() }, 1000);
+setInterval(() => {
+  const now = Date.now(), dt = Math.min(2, (now - cdLast) / 1000); cdLast = now;
+  if(document.hidden || !CD || !ETA_T) return;
+  CD.left = Math.max(0, CD.left - dt);
+  if(++cdN % 10 === 0) store.set('cd', CD);
+  const el = document.getElementById('sCd'); if(el) el.textContent = cdText();
+}, 1000);
+document.addEventListener('visibilitychange', () => { cdLast = Date.now(); if(document.hidden && CD) store.set('cd', CD) });
+window.addEventListener('pagehide', () => { if(CD) store.set('cd', CD) });
 function renderStudy(){
   const st = studyStats();
   $('#sTotal').innerHTML = `<i class="s-dot${studyRunning() ? ' on' : ''}"></i>⏱ <b>${hm(st.total)}</b>`;
@@ -409,6 +423,7 @@ function renderStudy(){
   /* 남은 시간: 공부하는 동안 1초씩 줄어드는 시계 (시:분:초) */
   const left = Math.max(0, Math.ceil(GOAL - st.total)), leftTxt = Math.floor(left / 3600) + ':' + pad2(Math.floor(left % 3600 / 60)) + ':' + pad2(left % 60);
   ETA_T = st.eta ? new Date(st.eta.getFullYear(), st.eta.getMonth(), st.eta.getDate()).getTime() : null;
+  cdSync();
   $('#sEta').innerHTML = st.done ? '🎉 <b>600시간 달성!</b>' : (st.eta ? `🏁 <b>${etaText(st.eta)}</b> 도착 <span id="sCd">${cdText()}</span>` : '🏁 예상 도착일 —') + ` · 남은 <b>${leftTxt}</b>`;
   $('#sEta').title = st.eta ? `최근 7일 평균 ${hm(st.avg)}/일 기준` : '';
   $('#sPct').textContent = st.pct.toFixed(1) + '% / ' + GOAL_H + '시간';
@@ -915,7 +930,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='21';
+const VERSION='22';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

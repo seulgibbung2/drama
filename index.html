@@ -167,7 +167,9 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
 .s-dot.on{background:#1f9c59;box-shadow:0 0 0 3px rgba(31,156,89,.18)}
 #sEta{font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 #sEta b{color:var(--fg);font-weight:600}
+#sCd{color:var(--accent);font-weight:600}
 .s-bar{display:flex;align-items:center;gap:8px}
+@media (max-width:520px){.s-study{flex-wrap:wrap;row-gap:3px}.s-study .q-track{min-width:55%}#sEta{flex-basis:100%;text-align:right}}
 .s-lab,#qPct{font-size:10.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .s-bar .q-track{flex:1;height:5px}
 #sFill{height:100%;width:0;border-radius:999px;background:#1f9c59;transition:width .5s ease}
@@ -188,7 +190,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v20</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v21</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -200,7 +202,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
       </span>
     </div>
     <div class="s-bar"><span id="qStage" class="s-lab">스테이지 1/1</span><div class="q-track"><div id="qFill"></div></div><span id="qPct">0%</span></div>
-    <div class="s-bar"><div class="q-track"><div id="sFill"></div></div><span id="sPct">0%</span><span id="sEta">🏁 —</span></div>
+    <div class="s-bar s-study"><div class="q-track"><div id="sFill"></div></div><span id="sPct">0%</span><span id="sEta">🏁 —</span></div>
   </div>
   <div class="player"><div id="yt"></div></div>
   <div id="main" style="display:flex;flex-direction:column;flex:1;min-height:0">
@@ -392,13 +394,22 @@ function studyStats(){
   return { today, total, avg, eta, done, pct: Math.min(100, total / GOAL * 100) };
 }
 const studyRunning = () => sOn && !document.hidden && Date.now() - lastAct <= IDLE;
+/* 예상 도착일까지 실제로 흘러가는 카운트다운 (공부 안 해도 1초마다 줄어듦) */
+let ETA_T = null;
+function cdText(){
+  if(!ETA_T) return '';
+  const r = Math.max(0, Math.floor((ETA_T - Date.now()) / 1000));
+  return `(${Math.floor(r / 86400).toLocaleString()}일 ${pad2(Math.floor(r % 86400 / 3600))}:${pad2(Math.floor(r % 3600 / 60))}:${pad2(r % 60)})`;
+}
+setInterval(() => { const el = document.getElementById('sCd'); if(el) el.textContent = cdText() }, 1000);
 function renderStudy(){
   const st = studyStats();
   $('#sTotal').innerHTML = `<i class="s-dot${studyRunning() ? ' on' : ''}"></i>⏱ <b>${hm(st.total)}</b>`;
   $('#sToday').innerHTML = `오늘 <b>${hm(st.today)}</b>`;
   /* 남은 시간: 공부하는 동안 1초씩 줄어드는 시계 (시:분:초) */
   const left = Math.max(0, Math.ceil(GOAL - st.total)), leftTxt = Math.floor(left / 3600) + ':' + pad2(Math.floor(left % 3600 / 60)) + ':' + pad2(left % 60);
-  $('#sEta').innerHTML = st.done ? '🎉 <b>600시간 달성!</b>' : (st.eta ? `🏁 <b>${etaText(st.eta)}</b> 도착` : '🏁 예상 도착일 —') + ` · 남은 <b>${leftTxt}</b>`;
+  ETA_T = st.eta ? new Date(st.eta.getFullYear(), st.eta.getMonth(), st.eta.getDate()).getTime() : null;
+  $('#sEta').innerHTML = st.done ? '🎉 <b>600시간 달성!</b>' : (st.eta ? `🏁 <b>${etaText(st.eta)}</b> 도착 <span id="sCd">${cdText()}</span>` : '🏁 예상 도착일 —') + ` · 남은 <b>${leftTxt}</b>`;
   $('#sEta').title = st.eta ? `최근 7일 평균 ${hm(st.avg)}/일 기준` : '';
   $('#sPct').textContent = st.pct.toFixed(1) + '% / ' + GOAL_H + '시간';
   $('#sFill').style.width = st.pct + '%';
@@ -904,7 +915,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='20';
+const VERSION='21';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

@@ -190,7 +190,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v22</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v23</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -240,11 +240,12 @@ const store = {
 const SYNC_URL = 'https://script.google.com/macros/s/AKfycby_kxCGF-XfZwO7c5XgZpBR1z3wEhZztZCl4uqGuz8ldGp3Bpsbsg8tzhMJHItSbs1o/exec';
 let DEV = store.get('devId', null);
 if(!DEV){ DEV = Math.random().toString(36).slice(2, 10); store.set('devId', DEV) }
-let K = store.get('syncK', {}), DIRTY = store.get('syncDirty', {}), OTHER = {};
+let K = store.get('syncK', {}), DIRTY = store.get('syncDirty', {}), OTHER = {}, OTHER_VIEW = 0;
 if(!K || typeof K !== 'object') K = {};
 if(!DIRTY || typeof DIRTY !== 'object') DIRTY = {};
-function calcOther(){   /* 다른 기기에서 공부한 시간 (날짜별 합) */
-  OTHER = {};
+function calcOther(){   /* 다른 기기에서 공부한 시간 (날짜별 합) · 화면 본 시간 합 */
+  OTHER = {}; OTHER_VIEW = 0;
+  for(const k in K) if(k.startsWith('v|') && k !== 'v|' + DEV && K[k][0]) OTHER_VIEW += K[k][0];
   for(const k in K){
     if(k.startsWith('s|') && !k.startsWith('s|' + DEV + '|') && K[k][0]){ const d = k.split('|')[2]; OTHER[d] = (OTHER[d] || 0) + K[k][0] }
   }
@@ -394,28 +395,28 @@ function studyStats(){
   return { today, total, avg, eta, done, pct: Math.min(100, total / GOAL * 100) };
 }
 const studyRunning = () => sOn && !document.hidden && Date.now() - lastAct <= IDLE;
-/* 예상 도착일 카운트다운: 이 화면을 보고 있을 때만 1초씩 줄어듦.
-   처음엔 도착일까지 남은 시간으로 시작, 도착일이 당겨지거나 밀리면 그만큼 같이 바뀜. (이 기기에만 저장) */
-let ETA_T = null, CD = store.get('cd', null), cdLast = Date.now(), cdN = 0;
+/* 예상 도착일 카운트다운: 앱 화면을 보고 있을 때만 1초씩 줄어듦 (폰·태블릿 본 시간 합쳐서).
+   CD0 = 시작점 {left: 그때 도착일까지 남은 초, eta: 그때 도착일} — 모든 기기가 같은 값을 씀.
+   남은 값 = 시작점 + (도착일이 바뀐 만큼) − (모든 기기에서 화면 본 시간 합) */
+let ETA_T = null, CD0 = store.get('cd0', null), VIEW = store.get('cdView', 0), cdLast = Date.now(), cdN = 0;
+if(typeof VIEW !== 'number') VIEW = 0;
 function cdSync(){
-  if(!ETA_T) return;
-  if(!CD || typeof CD.left !== 'number'){ CD = { left: Math.max(0, (ETA_T - Date.now()) / 1000), eta: ETA_T }; store.set('cd', CD) }
-  else if(CD.eta !== ETA_T){ CD.left = Math.max(0, CD.left + (ETA_T - CD.eta) / 1000); CD.eta = ETA_T; store.set('cd', CD) }
+  if(ETA_T && !CD0){ CD0 = { left: Math.max(0, (ETA_T - Date.now()) / 1000), eta: ETA_T }; store.set('cd0', CD0) }
 }
 function cdText(){
-  if(!ETA_T || !CD) return '';
-  const r = Math.max(0, Math.floor(CD.left));
+  if(!ETA_T || !CD0) return '';
+  const r = Math.max(0, Math.floor(CD0.left + (ETA_T - CD0.eta) / 1000 - VIEW - OTHER_VIEW));
   return `(${Math.floor(r / 86400).toLocaleString()}일 ${pad2(Math.floor(r % 86400 / 3600))}:${pad2(Math.floor(r % 3600 / 60))}:${pad2(r % 60)})`;
 }
 setInterval(() => {
   const now = Date.now(), dt = Math.min(2, (now - cdLast) / 1000); cdLast = now;
-  if(document.hidden || !CD || !ETA_T) return;
-  CD.left = Math.max(0, CD.left - dt);
-  if(++cdN % 10 === 0) store.set('cd', CD);
+  if(document.hidden) return;
+  VIEW += dt;
+  if(++cdN % 10 === 0) store.set('cdView', VIEW);
   const el = document.getElementById('sCd'); if(el) el.textContent = cdText();
 }, 1000);
-document.addEventListener('visibilitychange', () => { cdLast = Date.now(); if(document.hidden && CD) store.set('cd', CD) });
-window.addEventListener('pagehide', () => { if(CD) store.set('cd', CD) });
+document.addEventListener('visibilitychange', () => { cdLast = Date.now(); store.set('cdView', VIEW) });
+window.addEventListener('pagehide', () => store.set('cdView', VIEW));
 function renderStudy(){
   const st = studyStats();
   $('#sTotal').innerHTML = `<i class="s-dot${studyRunning() ? ' on' : ''}"></i>⏱ <b>${hm(st.total)}</b>`;
@@ -491,6 +492,8 @@ function flatLocal(){
   for(const x of words) f['w|' + x.w] = x;
   for(const d in S.days) if(S.days[d] >= 1) f['s|' + DEV + '|' + d] = Math.round(S.days[d]);
   if(typeof S.base === 'number') f.base = S.base;
+  if(VIEW >= 1) f['v|' + DEV] = Math.round(VIEW);
+  if(CD0) f.cd0 = { left: Math.round(CD0.left), eta: CD0.eta };
   return f;
 }
 const sameV = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -500,7 +503,7 @@ function syncDiff(){
   let n = 0;
   for(const k in f){
     if(!K[k] || !sameV(K[k][0], f[k])){
-      const t = k === 'base' && (first || !f[k]) ? 1 + f[k] : first ? 1 : now;
+      const t = k === 'cd0' ? 1 : k === 'base' && (first || !f[k]) ? 1 + f[k] : first ? 1 : now;
       K[k] = [f[k], t]; DIRTY[k] = 1; n++;
     }
   }
@@ -542,9 +545,10 @@ function syncRebuild(){
 function syncApply(all){
   let ch = false;
   for(const k in all){
-    if(k.startsWith('s|' + DEV + '|')) continue;
+    if(k.startsWith('s|' + DEV + '|') || k === 'v|' + DEV) continue;
     const e = all[k];
     if(!Array.isArray(e)) continue;
+    if(k === 'cd0'){ if(e[0] && (!K.cd0 || !sameV(K.cd0[0], e[0]))){ K.cd0 = [e[0], e[1]]; delete DIRTY.cd0; CD0 = e[0]; store.set('cd0', CD0); ch = true } continue }
     if(!K[k] || e[1] > K[k][1]){ K[k] = [e[0], e[1]]; delete DIRTY[k]; ch = true }
   }
   if(ch) syncRebuild();
@@ -930,7 +934,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='22';
+const VERSION='23';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

@@ -190,7 +190,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v23</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v24</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -211,7 +211,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
       <button id="oOs">원래 자막</button>
       <button id="oHideZh">중국어 가리기</button>
       <button id="oHideKo">한국어 가리기</button>
-      <form id="jumpf" style="display:flex;gap:3px;margin:0"><input id="jump" type="number" inputmode="numeric" min="1" placeholder="#"><button>이동</button></form>
+      <form id="jumpf" style="display:flex;gap:3px;margin:0"><input id="jump" type="number" inputmode="numeric" min="1" placeholder="#"><button>이동</button><button type="button" id="lastCk">✓ 마지막 체크</button></form>
     </div>
     <div id="list"></div>
   </div>
@@ -656,6 +656,16 @@ $('#list').addEventListener('click', e=>{
   if (document.body.matches('.hidezh,.hideko') && !ln.classList.contains('peek') && i===cur){ ln.classList.add('peek'); return }
   playLine(i);
 });
+/* 이 화에서 가장 최근에 체크한 문장으로 이동 (기록 시각 기준, 없으면 체크한 것 중 가장 뒤 번호) */
+$('#lastCk').onclick=()=>{
+  if(!EP||!LINES.length) return;
+  let best=null;
+  REC.forEach((r,k)=>{ if(r.type==='check'&&r.ep===EP.title&&epProg(EP.id)[r.num-1]&&(!best||r.ts>=best.ts)) best=r });
+  let i=best?best.num-1:Math.max(-1,...Object.keys(epProg(EP.id)).map(Number));
+  if(i<0||i>=LINES.length){ toast('이 화에서 체크한 문장이 아직 없어요'); return }
+  if(ready) playLine(i); else mark(i);
+  toast(`${i+1}번 (마지막 체크)으로 왔어요`);
+};
 $('#jumpf').onsubmit=e=>{ e.preventDefault(); const n=parseInt($('#jump').value); $('#jump').blur(); if(!n||!LINES.length) return; const i=Math.min(Math.max(n,1),LINES.length)-1; if(ready) playLine(i); else mark(i); $('#jump').value='' };
 function playLine(i){
   if(!ready || i<0 || i>=LINES.length) return;
@@ -934,7 +944,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='23';
+const VERSION='24';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

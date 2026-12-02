@@ -190,12 +190,12 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v24</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v25</span>
   </header>
   <div id="quest">
     <div class="q-top">
       <button class="q-pill s-tot" id="sTotal" aria-label="누적 공부 시간 (눌러서 시작값 수정)"><i class="s-dot" id="sDot"></i>⏱ <b>0분</b></button>
-      <span class="q-pill" id="sToday">오늘 <b>0분</b></span>
+      <span class="q-pill" id="sToday">오늘 <b>0분</b></span><button class="q-pill s-tot" id="syncPill" aria-label="연동 상태 (누르면 바로 연동)">🔄 —</button>
       <span class="q-right">
         <button class="q-rec" id="recBtn" aria-label="섀도잉 기록 복사">📋 기록 복사</button>
         <button class="q-boss" id="bossBtn" disabled>⚔️ 보스전</button>
@@ -554,7 +554,16 @@ function syncApply(all){
   if(ch) syncRebuild();
   store.set('syncK', K); store.set('syncDirty', DIRTY);
 }
-let syncing = null;
+let syncing = null, syncFail = 0;
+function renderSyncPill(){
+  const el = document.getElementById('syncPill'); if(!el) return;
+  if(!SYNC_URL){ el.hidden = true; return }
+  const at = store.get('syncAt', 0), d = new Date(at);
+  const late = !at || Date.now() - at > 3 * 60 * 1000;
+  el.innerHTML = at ? `🔄 ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : '🔄 연결 전';
+  el.style.color = syncFail && late ? '#c0392b' : '';
+  el.title = syncFail && late ? '연동 실패 — 인터넷 확인 후 눌러 주세요' : '마지막 연동 시각 (누르면 바로 연동)';
+}
 function sync(){
   if(!SYNC_URL) return Promise.resolve(false);
   if(syncing) return syncing;
@@ -562,14 +571,17 @@ function sync(){
     try{
       syncDiff();
       const set = {}; for(const k in DIRTY) if(K[k]) set[k] = K[k];
-      const r = await fetch(SYNC_URL, { method: 'POST', body: JSON.stringify({ set }) }).then(x => x.json());
+      const ac = new AbortController(), to = setTimeout(() => ac.abort(), 15000);
+      let r;
+      try{ r = await fetch(SYNC_URL, { method: 'POST', body: JSON.stringify({ set }), signal: ac.signal, cache: 'no-store' }).then(x => x.json()) }
+      finally{ clearTimeout(to) }
       if(!r || !r.ok || !r.all) throw new Error('bad');
       for(const k in set) if(K[k] === set[k]) delete DIRTY[k];
       syncDiff();          /* 기다리는 동안 바뀐 것 먼저 담고 */
       syncApply(r.all);    /* 다른 기기 기록 합치기 */
-      store.set('syncAt', Date.now());
+      store.set('syncAt', Date.now()); syncFail = 0; renderSyncPill();
       return true;
-    }catch(e){ return false }
+    }catch(e){ syncFail++; renderSyncPill(); return false }
     finally{ syncing = null }
   })();
   return syncing;
@@ -591,7 +603,14 @@ function syncState(){
   const d = new Date(at);
   return `🔄 폰·태블릿 연동됨 · 마지막 ${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
-setInterval(() => { if(!document.hidden) sync() }, 60000);
+setInterval(() => { if(!document.hidden) sync() }, 30000);
+setInterval(renderSyncPill, 20000);
+document.getElementById('syncPill').onclick = async () => {
+  const el = document.getElementById('syncPill'); el.innerHTML = '🔄 연동 중…';
+  const ok = await sync(); renderSyncPill();
+  toast(ok ? '폰·태블릿 기록을 합쳤어요' : '연동이 안 됐어요. 인터넷을 확인하고 다시 눌러 주세요');
+};
+renderSyncPill();
 document.addEventListener('visibilitychange', () => { if(document.hidden) syncPushNow(); else sync() });
 window.addEventListener('pagehide', syncPushNow);
 (async () => {
@@ -944,7 +963,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='24';
+const VERSION='25';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

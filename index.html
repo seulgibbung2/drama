@@ -215,7 +215,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
       <button id="oOs">원래 자막</button>
       <button id="oHideZh">중국어 가리기</button>
       <button id="oHideKo">한국어 가리기</button>
-      <form id="jumpf" style="display:flex;gap:3px;margin:0"><input id="jump" type="number" inputmode="numeric" min="1" placeholder="#"><button>이동</button><button type="button" id="lastCk">✓ 마지막 체크</button></form>
+      <button type="button" id="lastCk">✓ 마지막 체크</button>
     </div>
     <div id="list"></div>
   </div>
@@ -711,7 +711,6 @@ $('#lastCk').onclick=()=>{
   if(ready) playLine(i); else mark(i);
   toast(`${i+1}번 (마지막 체크)으로 왔어요`);
 };
-$('#jumpf').onsubmit=e=>{ e.preventDefault(); const n=parseInt($('#jump').value); $('#jump').blur(); if(!n||!LINES.length) return; const i=Math.min(Math.max(n,1),LINES.length)-1; if(ready) playLine(i); else mark(i); $('#jump').value='' };
 function playLine(i){
   if(!ready || i<0 || i>=LINES.length) return;
   closePop();
@@ -724,9 +723,10 @@ function mark(i){
   document.querySelectorAll('.line.on').forEach(x=>x.classList.remove('on','peek'));
   const el=$('#L'+i); if(!el) return;
   el.classList.add('on');
+  /* 문장 윗부분이 이미 보이면 스크롤 안 함 (긴 문장 다시 눌러도 화면 그대로); 안 보일 때만 맨 위 가까이로 */
   const box=$('#list'), top=el.offsetTop-box.offsetTop;
-  if (top < box.scrollTop+10 || top+el.offsetHeight > box.scrollTop+box.clientHeight-10)
-    box.scrollTo({top: top - box.clientHeight*0.3, behavior:'smooth'});
+  if (top < box.scrollTop || top > box.scrollTop+box.clientHeight-60)
+    box.scrollTo({top: Math.max(0, top-8), behavior:'smooth'});
 }
 
 /* ---------- 단어 팝업 (뜻: 화마다 미리 만든 사전 ep/<id>.dict.json, 없으면 네이버 사전) ---------- */
@@ -983,6 +983,7 @@ setInterval(()=>{
     if(loop){ player.seekTo(Math.max(0,LINES[cur].s-0.15),true); return }
     player.pauseVideo(); stopAt=null; return;
   }
+  if(cur>=0 && stopAt!==null && t<stopAt) return; /* 문장멈춤·반복 중엔 지금 문장 끝날 때까지 다음 문장으로 안 넘어감 */
   let i=-1; for(let k=0;k<LINES.length;k++){ if(LINES[k].s-0.2<=t){ i=k } else break }
   if(i>=0 && t<=LINES[i].e+1.5 && i!==cur){
     cur=i; mark(i);
@@ -991,7 +992,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='27';
+const VERSION='28';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

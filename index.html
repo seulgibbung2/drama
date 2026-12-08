@@ -194,7 +194,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v27</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v29</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -1003,6 +1003,7 @@ setInterval(()=>{
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
 const VERSION='29';
+document.getElementById('ver').textContent='v'+VERSION; /* 화면 버전 표시를 실제 버전과 항상 맞추기 */
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

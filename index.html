@@ -194,7 +194,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
   <header>
     <select id="ep" aria-label="에피소드"></select>
     <button class="tabbtn" id="tabWords">★ 단어장</button>
-    <span id="ver" style="font-size:10px;color:var(--muted)">v25</span>
+    <span id="ver" style="font-size:10px;color:var(--muted)">v27</span>
   </header>
   <div id="quest">
     <div class="q-top">
@@ -410,10 +410,10 @@ function studyStats(){
   return { today, total, avg, eta, done, pct: Math.min(100, total / GOAL * 100) };
 }
 const studyRunning = () => sOn && !document.hidden && Date.now() - lastAct <= IDLE;
-/* 예상 도착일 카운트다운: 앱 화면을 보고 있을 때만 1초씩 줄어듦 (폰·태블릿 본 시간 합쳐서).
+/* 예상 도착일 카운트다운: 공부 타이머가 돌 때만 1초씩 줄어듦 (조작·영상 재생 중, 3분 조작 없으면 멈추고 그 3분은 되돌림; 폰·태블릿 합쳐서).
    CD0 = 시작점 {left: 그때 도착일까지 남은 초, eta: 그때 도착일} — 모든 기기가 같은 값을 씀.
    남은 값 = 시작점 + (도착일이 바뀐 만큼) − (모든 기기에서 화면 본 시간 합) */
-let ETA_T = null, CD0 = store.get('cd0', null), VIEW = store.get('cdView', 0), cdLast = Date.now(), cdN = 0;
+let ETA_T = null, CD0 = store.get('cd0', null), VIEW = store.get('cdView', 0), cdLast = Date.now(), cdN = 0, vPend = 0;
 if(typeof VIEW !== 'number') VIEW = 0;
 function cdSync(){
   if(ETA_T && !CD0){ CD0 = { left: Math.max(0, (ETA_T - Date.now()) / 1000), eta: ETA_T }; store.set('cd0', CD0) }
@@ -425,8 +425,8 @@ function cdText(){
 }
 setInterval(() => {
   const now = Date.now(), dt = Math.min(2, (now - cdLast) / 1000); cdLast = now;
-  if(document.hidden) return;
-  VIEW += dt;
+  if(document.hidden || !sOn) return;
+  VIEW += dt; vPend += dt;
   if(++cdN % 10 === 0) store.set('cdView', VIEW);
   const el = document.getElementById('sCd'); if(el) el.textContent = cdText();
 }, 1000);
@@ -448,7 +448,7 @@ function renderStudy(){
 function studyPoke(){
   if(document.hidden) return;
   if(!sOn) lastTick = Date.now();
-  sOn = true; lastAct = Date.now(); pend = {};
+  sOn = true; lastAct = Date.now(); pend = {}; vPend = 0;
 }
 function studyTick(){
   const now = Date.now(), dt = Math.min(5, (now - lastTick) / 1000);
@@ -458,6 +458,7 @@ function studyTick(){
   if(now - lastAct > IDLE){
     /* 3분 동안 조작 없음 → 멈추고 그동안 센 시간은 빼기 */
     for(const k in pend) S.days[k] = Math.max(0, (S.days[k] || 0) - pend[k]);
+    VIEW = Math.max(0, VIEW - vPend); vPend = 0; store.set('cdView', VIEW);
     pend = {}; sOn = false; saveS(); renderStudy();
     toast('3분 동안 조작이 없어 공부 타이머를 멈췄어요');
     return;
@@ -990,7 +991,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='26';
+const VERSION='27';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

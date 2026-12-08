@@ -716,8 +716,18 @@ function playLine(i){
   closePop();
   cur=i; mark(i);
   const l=LINES[i];
-  stopAt = (autoStop||loop) ? l.e + 0.15 : null;
-  player.seekTo(Math.max(0,l.s-0.15), true); player.playVideo();
+  stopAt = (autoStop||loop) ? stopFor(i) : null;
+  /* 지금 위치가 문장 시작 바로 앞이면 점프(seek) 없이 그냥 재생 → 유튜브 다시 로딩(빙글빙글) 줄이기 */
+  const target=Math.max(0,l.s-0.15), t=player.getCurrentTime ? player.getCurrentTime() : -9;
+  if(!(target>=t-0.05 && target-t<1.5)) player.seekTo(target, true);
+  player.playVideo();
+}
+/* 문장멈춤 위치: 다음 문장 시작보다 조금 앞에서 멈춰서, 이어 재생할 때 뒤로 점프 안 하게 */
+function stopFor(i){
+  const l=LINES[i], n=LINES[i+1];
+  let s=l.e+0.15;
+  if(n) s=Math.min(s, Math.max(l.e, n.s-0.3));
+  return s;
 }
 function mark(i){
   document.querySelectorAll('.line.on').forEach(x=>x.classList.remove('on','peek'));
@@ -987,12 +997,12 @@ setInterval(()=>{
   let i=-1; for(let k=0;k<LINES.length;k++){ if(LINES[k].s-0.2<=t){ i=k } else break }
   if(i>=0 && t<=LINES[i].e+1.5 && i!==cur){
     cur=i; mark(i);
-    if(autoStop && stopAt===null) stopAt=LINES[i].e+0.15;
+    if(autoStop && stopAt===null) stopAt=stopFor(i);
   }
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='28';
+const VERSION='29';
 async function checkUpdate(){
   try{
     const v=(await fetch('version.txt?'+Date.now(),{cache:'no-store'}).then(r=>r.text())).trim();

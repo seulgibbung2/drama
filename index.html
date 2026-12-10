@@ -720,7 +720,7 @@ function playLine(i){
   /* 지금 위치가 문장 시작 바로 앞이면 점프(seek) 없이 그냥 재생 → 유튜브 다시 로딩(빙글빙글) 줄이기 */
   const target=Math.max(0,l.s-0.15), t=player.getCurrentTime ? player.getCurrentTime() : -9;
   if(!(target>=t-0.05 && target-t<1.5)) player.seekTo(target, true);
-  player.playVideo();
+  player.playVideo(); ytWant();
 }
 /* 문장멈춤 위치: 다음 문장 시작보다 조금 앞에서 멈춰서, 이어 재생할 때 뒤로 점프 안 하게 */
 function stopFor(i){
@@ -966,9 +966,9 @@ $('#bStop').onclick=()=>{ autoStop=!autoStop; store.set('autoStop',autoStop); $(
 $('#bStop').classList.toggle('on',autoStop);
 $('#bPlay').onclick=()=>{
   if(!ready) return;
-  if(player.getPlayerState()===1){ player.pauseVideo(); return }
+  if(player.getPlayerState()===1){ player.pauseVideo(); ytWantAt=0; return }
   if(cur>=0 && stopAt!==null && player.getCurrentTime()>=stopAt-0.3) playLine(cur+1>=LINES.length?cur:cur+1);
-  else { stopAt=null; player.playVideo() }
+  else { stopAt=null; player.playVideo(); ytWant() }
 };
 
 /* ---------- 유튜브 ---------- */
@@ -979,11 +979,42 @@ function onYouTubeIframeAPIReady(){
       playerVars:{playsinline:1,rel:0,modestbranding:1,cc_load_policy:0,iv_load_policy:3,start:EP.file?0:Math.floor(store.get('pos_'+EP.id,0))},
       events:{onReady:()=>{ ytReady=true; if(!EP.file){ player=ytp; ready=true } }, onStateChange:e=>{
         if(EP.file) return;
+        if(e.data===3){ if(!ytBufAt) ytBufAt=Date.now() } else ytBufAt=0;
+        if(e.data===2) ytPausedAt=Date.now(); else if(e.data===1) ytPausedAt=0;
         if(e.data===1){ try{ ytp.unloadModule('captions'); ytp.unloadModule('cc') }catch(_){} } /* 유튜브 자막 겹침 끄기 */
         $('#bPlay').innerHTML = e.data===1 ? '<b>⏸</b>멈춤' : '<b>▶</b>재생';
       }}});
   }; go();
 }
+
+/* ---------- 유튜브 멈춤(계속 로딩) 자동 복구 ----------
+   멈췄다가 다시 누르면 유튜브가 빙글빙글만 도는 경우가 있어요 (오래 멈춘 뒤·광고 차단 브라우저).
+   재생을 눌렀는데 6초 안에 안 나오거나, 재생 중 8초 넘게 로딩이면 → 페이지 새로고침 없이 그 위치부터 영상만 다시 불러와요.
+   3분 넘게 멈춰 있었으면 처음부터 새로 불러와서 재생해요. */
+let ytWantAt = 0, ytBufAt = 0, ytPausedAt = 0, ytFixN = 0;
+function ytFresh(t){
+  if(!ytp || !EP || EP.file) return;
+  try{ ytp.loadVideoById({ videoId: EP.id, startSeconds: Math.max(0, t || 0) }) }catch(e){}
+  ytWantAt = 0; ytBufAt = 0;  /* 다시 불러온 뒤 자동 재생이 막히면 재생 버튼을 한 번 더 누르면 돼요 */
+}
+function ytWant(){
+  if(!EP || EP.file || !ytp) return;
+  if(ytPausedAt && Date.now() - ytPausedAt > 180000){ ytPausedAt = 0; ytFresh(ytp.getCurrentTime ? ytp.getCurrentTime() : 0); ytWantAt = Date.now(); return }
+  ytWantAt = Date.now();
+}
+setInterval(() => {
+  if(!ytp || !ytReady || !EP || EP.file || document.hidden) return;
+  let st = -1; try{ st = ytp.getPlayerState() }catch(e){ return }
+  const now = Date.now();
+  if(st === 1){ ytWantAt = 0; ytBufAt = 0; ytFixN = 0; return }
+  const stuck = (ytWantAt && now - ytWantAt > 6000) || (st === 3 && ytBufAt && now - ytBufAt > 8000);
+  if(!stuck) return;
+  if(ytFixN >= 3){ ytWantAt = 0; ytBufAt = 0; toast('영상이 안 불러와져요. 인터넷을 확인해 주세요'); return }
+  ytFixN++;
+  let pos = 0; try{ pos = ytp.getCurrentTime() || store.get('pos_' + EP.id, 0) }catch(e){ pos = store.get('pos_' + EP.id, 0) }
+  ytFresh(pos);
+  toast('영상이 멈춰서 다시 불러왔어요 · 안 나오면 재생을 한 번 더 눌러 주세요');
+}, 1000);
 let tick=0;
 setInterval(()=>{
   if(!ready || !LINES.length || player.getPlayerState()!==1) return;
@@ -1002,7 +1033,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='29';
+const VERSION='30';
 document.getElementById('ver').textContent='v'+VERSION; /* 화면 버전 표시를 실제 버전과 항상 맞추기 */
 async function checkUpdate(){
   try{

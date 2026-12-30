@@ -217,6 +217,7 @@ body.hideko .line.peek .ko,body.hideko .line.peek .os,body.hideko .line.peek .wb
       <button id="oOs">원래 자막</button>
       <button id="oHideZh">중국어 가리기</button>
       <button id="oHideKo">한국어 가리기</button>
+      <button type="button" id="bSpd">🐢 속도 1.0</button>
       <button type="button" id="lastCk">✓ 마지막 체크</button>
     </div>
     <div id="list"></div>
@@ -643,6 +644,17 @@ function opt(id, cls, key, invert){
   const apply=()=>{ b.classList.toggle('on',on); document.body.classList.toggle(cls, invert?!on:on) };
   b.onclick=()=>{ on=!on; store.set(key,on); apply() }; apply();
 }
+/* 재생 속도: 누를 때마다 1.0 → 0.9 → 0.8 → 0.7 → 1.0 (기기마다 기억, 유튜브·폰 영상 둘 다) */
+const SPDS = [1, 0.9, 0.8, 0.7];
+let spd = store.get('spd', 1); if(!SPDS.includes(spd)) spd = 1;
+function applySpd(){
+  LVEL.defaultPlaybackRate = LVEL.playbackRate = spd;
+  if(ytp && ytReady){ try{ if(ytp.getPlaybackRate() !== spd) ytp.setPlaybackRate(spd) }catch(e){} }
+  const b = $('#bSpd'); b.textContent = '🐢 속도 ' + spd.toFixed(1); b.classList.toggle('on', spd !== 1);
+}
+$('#bSpd').onclick = () => { spd = SPDS[(SPDS.indexOf(spd) + 1) % SPDS.length]; store.set('spd', spd); applySpd() };
+LVEL.addEventListener('loadedmetadata', applySpd);
+applySpd();
 opt('#oPy','nopy','py',true); opt('#oOs','noos','os',true); document.body.classList.add('noen'); /* 영어 줄은 안 보이게 */
 opt('#oHideZh','hidezh','hzh',false); opt('#oHideKo','hideko','hko',false);
 
@@ -979,8 +991,9 @@ function onYouTubeIframeAPIReady(){
     const yid = EP.file ? ((EPS.find(e=>!e.file)||{}).id||'') : EP.id;
     ytp=new YT.Player('yt',{videoId:yid,
       playerVars:{playsinline:1,rel:0,modestbranding:1,cc_load_policy:0,iv_load_policy:3,start:EP.file?0:Math.floor(store.get('pos_'+EP.id,0))},
-      events:{onReady:()=>{ ytReady=true; if(!EP.file){ player=ytp; ready=true } }, onStateChange:e=>{
+      events:{onReady:()=>{ ytReady=true; applySpd(); if(!EP.file){ player=ytp; ready=true } }, onStateChange:e=>{
         if(EP.file) return;
+        if(e.data===1) applySpd(); /* 새로 불러오면 속도가 1.0으로 돌아가서 다시 맞춤 */
         if(e.data===3){ if(!ytBufAt) ytBufAt=Date.now() } else ytBufAt=0;
         if(e.data===2) ytPausedAt=Date.now(); else if(e.data===1) ytPausedAt=0;
         if(e.data===1){ try{ ytp.unloadModule('captions'); ytp.unloadModule('cc') }catch(_){} } /* 유튜브 자막 겹침 끄기 */
@@ -1035,7 +1048,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='32';
+const VERSION='33';
 document.getElementById('ver').textContent='v'+VERSION; /* 화면 버전 표시를 실제 버전과 항상 맞추기 */
 async function checkUpdate(){
   try{

@@ -653,7 +653,13 @@ function applySpd(){
   const b = $('#bSpd'); b.textContent = '🐢 속도 ' + spd.toFixed(1); b.classList.toggle('on', spd !== 1);
 }
 $('#bSpd').onclick = () => { spd = SPDS[(SPDS.indexOf(spd) + 1) % SPDS.length]; store.set('spd', spd); applySpd() };
-LVEL.addEventListener('loadedmetadata', applySpd);
+['loadedmetadata', 'play', 'playing', 'seeked'].forEach(ev => LVEL.addEventListener(ev, applySpd));
+/* 재생 중 다른 것(크롬 확장 프로그램 등)이 속도를 바꿔 놓으면 0.3초 안에 다시 맞춤 */
+setInterval(() => {
+  if(!ready || !EP || !player || player.getPlayerState() !== 1) return;
+  const now = EP.file ? LVEL.playbackRate : ytp.getPlaybackRate();
+  if(Math.abs(now - spd) > 0.01) applySpd();
+}, 300);
 applySpd();
 opt('#oPy','nopy','py',true); opt('#oOs','noos','os',true); document.body.classList.add('noen'); /* 영어 줄은 안 보이게 */
 opt('#oHideZh','hidezh','hzh',false); opt('#oHideKo','hideko','hko',false);
@@ -1048,7 +1054,7 @@ setInterval(()=>{
 },120);
 
 /* 새 버전 자동 확인: version.txt가 바뀌면 캐시 피해서 다시 열기 */
-const VERSION='33';
+const VERSION='34';
 document.getElementById('ver').textContent='v'+VERSION; /* 화면 버전 표시를 실제 버전과 항상 맞추기 */
 async function checkUpdate(){
   try{
